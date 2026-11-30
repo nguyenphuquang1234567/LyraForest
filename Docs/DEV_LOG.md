@@ -101,6 +101,9 @@ duplicated into `/ForestOps/Weapons/<Name>` and re-pointed; FPS Weapon Bundle me
 | KA-74U carbine (SMG) | 16 | 857 rpm | auto | 90 m | pistol (lighter, snappier) |
 | KA-Val marksman rifle | 90 | 60 rpm | semi, 10 rds | 500 m | shotgun (heavy single report, bigger kick) |
 
+Until 2026-11-30 the KA-Val fired every 0.53 s (112 rpm); section 22 fixed it. The rates are upper limits: a gun fires
+again on the first frame after its delay, so at 60 fps the AR4 fires 514 rpm and the KA-74U 600 (measured).
+
 Spread while aiming (Lyra blends it in with the ADS camera): AR 0.55, SMG 0.7, marksman 0.04 (hip 0.6). Weapon meshes run a
 plain `UAnimInstance` so Lyra's `AN_PlayWeaponMontage` no longer logs "Accessed None" (their skeletons are not Lyra's).
 
@@ -816,3 +819,240 @@ account name and GitHub's no-reply e-mail address.
 
 After the first push, a clone made without signing in had the same 90 files as the local commit (7 MB of git data), a
 search of every file and git object found no private e-mail address, and the three README images loaded on GitHub.
+
+## 21. Bots choose a gun for the distance (2026-11-30)
+
+User: "do bots know how to switch guns, and how to reload?", then "yes, do it" to switching by distance.
+
+**Before** (read from the behaviour tree, abilities and code, then measured in a 4 min match): bots reload, 62 times.
+`GA_Weapon_AutoReload` starts 0.66-0.9 s after the last shot of an empty magazine, and `BTS_ReloadWeapon` reloads when no
+enemy is in sight. They never change guns: 0 changes, AR4 all match. Lyra's `BTS_Shoot` only changes when the gun in hand
+has no ammo at all, and spare ammo refills (section 15): the lowest magazine + spare was 57. Without the refill a
+simulated bot runs dry after 26-30 s of firing.
+
+**Now** (`ALyraForestBotController`, C++ only, no asset changed; every 0.25 s):
+- With an enemy in focus: KA-74U under 15 m, AR4 from 15 m, KA-Val from 50 m. Each life multiplies these distances by its
+  own factor from 0.8 to 1.2, and the gun in hand keeps its range 3 m longer on both sides. The new gun's magazine must
+  be loaded. At least 3 s between changes and never during a reload, except to take the KA-74U.
+- After 4 s without an enemy: reload the empty guns, then carry the AR4.
+- Guns change through the same gameplay event as the player's 1 / 2 / 3 keys (`GA_QuickbarSlots`).
+- KA-74U: each shot has a 50 % chance of another one 0.1 s later, so bursts average 2 shots. `BTS_Shoot` fires every gun
+  at the same pace (every 0-0.4 s), so its 857 rpm meant nothing, and Lyra starts a gun just taken out at medium spread.
+
+**Where the values come from.** The bots' sight ends at 50 m (60 m to lose a target), and all three guns do half damage
+beyond 28 m. 57 % of the fighting is at 45-50 m, 90 % beyond 30 m and 3 % under 15 m. A far limit of 30 m would have
+made the KA-Val the main gun; 50 m +- 20 % gives it to some of the bots. No accuracy penalty for the KA-Val: bots do not
+aim down sights, and it does no more damage than the AR4 in their hands.
+
+Bot weapon test (`Tools/tests/ue_bot_weapon_test.py`; PIE, 11 bots, rendering off, 2x speed; +- = sampling error from
+the number of hits or kills). "After" is six matches: four with 20 m and a 35 % chance of another shot, two (8 min) with
+the final values. The KA-Val's settings were the same in all six.
+
+| | Before (4 min) | After (28 min) |
+|---|---|---|
+| Gun changes | 0 | 299 (about 1 per bot and minute), all at an allowed distance except 5 right after a respawn (fixed, below) |
+| Share of the fighting: AR4 / KA-74U / KA-Val | 100 / 0 / 0 % | 81 / 3 / 17 % |
+| Damage per second beyond 40 m: AR4 / KA-Val | 11.0 +- 0.6 / - | 9.8 +- 0.2 / 8.4 +- 0.8 |
+| Kills by bots per minute | 11.8 +- 1.7 | 10.5 +- 0.6 |
+| Hit rate, all guns | 24.6 +- 1.0 % | 22.1 +- 0.4 % |
+| Hit rate: AR4 / KA-74U / KA-Val (beyond 40 m) | 24.6 +- 1.0 % / - / - | 22.6 +- 0.4 % / 31.1 +- 2.2 % / 11.5 +- 1.1 % |
+
+The aiming code and all its settings are unchanged (compared line by line). More shots miss than before mainly because
+the KA-Val hits half as often as the AR4; each hit does about four times the damage.
+
+Natural fights under 15 m are too rare to compare guns, so three 5 min matches had the bots' sight cut to 14 m (in
+memory):
+
+| Damage per second | 0-15 m, all guns | KA-74U, 0-15 m | 0-25 m, all guns |
+|---|---|---|---|
+| AR4 only | 31.4 +- 2.5 | - | 31.7 +- 2.1 |
+| Own choice, 60 % | 36.3 +- 2.3 | 38.0 +- 2.6 | 37.6 +- 2.1 |
+| Own choice, 50 % (final) | 34.7 +- 2.5 | 37.2 +- 3.0 | 30.8 +- 1.9 |
+
+In the final match at 14 m sight, the KA-74U had 85 % of the fighting under 10 m. With a 35 % chance (four normal
+matches, 48 s of KA-74U fighting under 15 m) it did 25.9 +- 2.9, so 35 % was too weak. A first model had predicted parity
+at 35 % because it left out the starting spread. The six matches that tried it (four normal, two at 14 m sight) each
+emptied one bot's KA-74U and another's KA-Val: every bot took its gun out, reloaded it and had the AR4 back in hand 4 to
+5.5 s later. Both guns sit correctly in a bot's hands (checked by eye on base colour captures).
+
+**Found on the way and fixed:** a bot that had just respawned sometimes took out the KA-Val for an enemy 75-270 m away
+(5 times in a 6 min match, none in a 4 min one). The perception component belongs to the controller and outlives the
+soldier, so an enemy the last soldier saw could still be the target for up to 2 s. Every new life now starts with
+`ForgetAll()`: 113 respawns checked, none still knew an enemy from the last life (the same reading does find enemies
+during fights).
+
+**KA-Val fire rate (found here, fixed in section 22):** it fired about every 0.53 s instead of every 1 s. That also cost
+the bots accuracy, because the spread had no time to recover: a model (open view, 45 m) put the spread at the moment of
+firing at 3.9 degrees, and at 2.1 with one shot per second, with a hit rate of 15 % and 24 %.
+
+Final build: a 2 min match passed all 11 checks that had enough data; the 12th (the KA-74U under 10 m) was covered by the
+matches at 14 m sight. No match after the change has an error in its log. The first one had one stalled frame of about
+0.9 s, several seconds away from any gun change. The test then started recording frames over 0.15 s, and none of the
+eight matches measured since has one. The log line "Sequence evaluator does not have an anim sequence to play" came up
+twice in about 540 gun changes, both times in matches with gun changes. It also came up once on 2026-11-29, before this
+change.
+A link with gun changes is possible; the cause was not looked into.
+
+Traps: an editor in the background runs at about 3 fps ("Use Less CPU when in Background"), which makes bots shoot and
+think at the wrong pace. The first match was thrown away; the test now turns this off in memory and calls a run with too
+few samples invalid. Changing a property on a Blueprint's class default in memory does not reach the actors it
+spawns: only the properties that differed from the C++ defaults when the Blueprint was loaded are copied (the sight
+radius is in a component template, which does work). MetaHuman bodies only update their pose while they are rendered,
+so an offscreen capture shows old poses unless the first capture is followed by a few frames before the second.
+
+## 22. Giant muzzle flashes after a quick gun switch; KA-Val at one shot per second (2026-11-30)
+
+User, with three screenshots of flashes several metres long: "when I switch guns fast and then shoot early, the VFX
+breaks like this". Also a yes to the KA-Val firing exactly once per second.
+
+**Flash: cause.** Lyra hides a gun that has just been taken out. For the first 0.43 s of `AM_MM_Rifle_Equip` (used by all
+three guns), the curve `ScaleDownWeaponR` makes a Modify Bone node in `ABP_ItemAnimLayersBase` scale `weapon_r`, and the
+gun on it, to 5 %. Firing is allowed meanwhile. The fire montage is in the same montage group, so it cuts the equip
+montage short: in one capture the gun was full size again 0.03 s after the shot, 0.18 s after the switch. Our one-shot
+flash (third play-test, "New muzzle flash not showing") was attached with `KeepWorldPosition`, which stores its size
+and direction relative to the gun at that moment: a relative scale of 1 / 0.05 = 20, and a direction that turned with
+the gun. Bots can do the same since they change guns in fights (section 21).
+
+**Flash: fix** (`B_Weapon.Fire`, a Lyra asset). After the spawn, the flash still follows the muzzle but gets its own
+rotation and scale (`SetAbsolute`): the shooter's `GetBaseAimRotation` and a world scale of 1. It used to point from the
+muzzle to the impact. While the gun is hidden, its muzzle is in the drawing hand, so for a hit about 1.5 m away that
+line was 29-44 degrees off the aim. If the flash cannot be spawned, `Fire` carries on with the tracer, shell and
+impacts.
+
+`Tools/tests/ue_muzzle_flash_test.py`: the player switches to a gun, fires one short press and the test looks at each
+flash on every frame. Rendering must be on: the bones only follow the animation while the soldier is rendered.
+
+| Fired after the switch | Gun size when firing | Before (KA-74U, KA-Val): size, off the aim | After (all three guns) |
+|---|---|---|---|
+| 0.1 s | 5 % | 20 times, 50-52 degrees | 1.0, 0 degrees |
+| 0.3 s | 5 % | 20 times, 83-92 degrees | 1.0, 0 degrees |
+| 1 s | 100 % | 1.0, 9-26 degrees (turned with the recoil) | 1.0, 0 degrees |
+
+After the fix, all 18 cases (three guns, six delays from 0.05 to 1 s) passed in three matches, one of them after an
+editor restart, with the flash 0.0 cm from the muzzle. One run in between failed four KA-Val cases for lack of ammo;
+the test now fills the magazine first. Four bots that were made to switch and fire early: size 1.0 and 0 degrees, one
+of them with its gun at 5 %. Captures of an early KA-Val and KA-74U shot show a small flash at the muzzle
+(`Docs/screenshots/muzzle_flash_fixed_*.png`, not published). The KA-Val's flash is blue because
+`FXS_NS_MuzzleFlash_05` is.
+
+In two early runs the view turned during some shots (141 degrees in the one case where it was recorded). It did not
+in the 54 cases recorded since, where the game received no mouse movement either. The cause was not found; the flash
+kept the direction of its shot.
+
+**KA-Val: cause and fix** (`GA_Weapon_Fire`, a Lyra asset). The fire montage's `OnCompleted`, `OnInterrupted` and
+`OnCancelled` ended the ability as well as the `FireDelayTimeSecs` timer, so the ability never lasted longer than the
+0.533 s montage. Those three links are gone and only the timer ends it. Only the KA-Val has a longer delay than that.
+
+`Tools/tests/ue_fire_rate_test.py` (the player holds the trigger, 60 fps):
+
+| Gun | Before | After |
+|---|---|---|
+| KA-Val (1 s) | 0.533 s, 112 rpm | 1.017 s, 59 rpm |
+| AR4 (0.1 s) | 0.117 s, 513 rpm | 0.117 s, 514 rpm |
+| KA-74U (0.07 s) | 0.100 s, 600 rpm | 0.100 s, 600 rpm |
+
+| Bots (section 21's test; +- = sampling error) | Before (six matches, 28 min) | One shot per second (three matches, 16 min) |
+|---|---|---|
+| KA-Val hit rate beyond 40 m | 11.5 +- 1.1 % | 16.7 +- 1.6 % |
+| KA-Val damage per second beyond 40 m | 8.4 +- 0.8 (AR4: 9.8 +- 0.2) | 7.9 +- 0.8 (AR4: 9.8 +- 0.3) |
+| Kills by bots per minute | 10.5 +- 0.6 | 9.8 +- 0.8 |
+| Hit rate, all guns | 22.1 +- 0.4 % | 13.2 % (odd match, see below), 24.9 % and 21.4 % |
+| Share of the fighting: AR4 / KA-74U / KA-Val | 81 / 3 / 17 % | 72 / 1 / 26 % |
+
+The second and third match passed all checks with enough data. The first failed one: a bot switched to a KA-Val that
+showed 0 rounds at the next sample. The test now looks at the magazine just before the switch. That value was not saved
+in the first match, so a last round fired between two samples is likely there, not proven.
+
+**Found here, fixed in section 23 after the user's yes (it makes the bots stronger): two bugs in how bots take cover.**
+Both were older than this section: `BT_Forest_Bot` and `UBTService_ForestCombatState` were last changed on 2026-11-27.
+
+1. Bots fire blind in the tree's cover branch. Its `BTS_SetFocus` has `SetFocus = false` and its target key is still
+   `SelfActor`. It clears the focus when the branch starts, while `BTS_Shoot` keeps firing wherever the bot is facing.
+2. The cooldown for taking cover does not work. `UBTService_ForestCombatState` should ask for 3.5 s of cover at most
+   every 7 s. It sits on the composite below the root, and a tree that loops removes its services and starts them again
+   (`UBehaviorTreeComponent::OnTreeFinished`). Our `OnBecomeRelevant` then clears the cooldown. Bots do not regenerate,
+   so a bot below 40 % health asks for cover again after every loop and stays in the branch while it sees an enemy.
+
+| Third match (6 min, 68 lives) | Design | Measured |
+|---|---|---|
+| Below 40 % health: time with `NeedsCover` set | at most 62 % for these lives (288 s) | 87 % (403 of 465 s) |
+| Longest `NeedsCover` in one go | 3.5 s | 29 s; above 4.5 s in 23 lives |
+| Shots without an enemy in focus | - | 24.3 % (592 of 2433), 371 of them by bots below 40 % health |
+
+The design allows the first 3.5 s of every 7 s. That is 50 % over a long time, but many bots die soon after they fall
+below 40 %, and the whole rest of such a life can be cover. A first version of this table compared with 50 %, which was
+wrong. The second match had 20.7 % shots without an enemy in focus (305 of 1475). In both together, 831 of the 897 were
+fired with `NeedsCover` set.
+
+The odd first match is very likely the same two bugs. Its bots fired 8.0 AR4 shots for every second they held the AR4
+with an enemy in focus. All the other matches had 3.9-5.0, so about 1100-1500 shots were extra, and they hit almost
+nothing. Gaps of 0.5-0.6 s between two shots, the pace of the cover branch, came up 233 times a minute (46-100 in the
+other matches where gaps were recorded), from early in the match to its end. Shorter gaps were not more common than
+usual. Two wounded enemies that see each other could both stay in that branch without aiming, but this was not
+reproduced, and the numbers per life were only added to the test after that match. This section's changes do not
+explain it: `BTDecorator_AllowedToFire` only checks a developer setting and `BTS_Shoot` only the ammo, so neither
+depends on how long the fire ability lasts. The flash change is visual only.
+
+No match after the changes has an error in its log, the third one included. Copies of both assets from before the
+change are in `Saved/Backup/2026-11-30_muzzle_flash_fire_rate`.
+
+Traps: `BlueprintDslToolset.Edit` rebuilds every node of the event it edits, so compare the result with a duplicate made
+before the edit. A multi-exec call such as `IsValid` leaves an exec output unconnected unless its section is written
+(`(:`Is Not Valid` _)`): here, a flash that could not be spawned would have skipped the tracer, shell and impacts.
+
+## 23. Bots aim while they run to cover, and the cover cooldown works (2026-11-30)
+
+The user said yes to fixing both cover bugs from section 22.
+
+**Test first.** `Tools/tests/ue_bot_weapon_test.py` now also checks that bots take cover, that fewer than 5 % of the
+shots are fired without an enemy in focus, that no cover request lasts longer than 3.5 s, and that two requests of one
+life start at least 7 s apart (both with 0.5 s of slack for the service's ticks and the samples). On the unfixed game,
+the last three failed and everything else with enough data passed.
+
+**Fix 1: aim** (`BT_Forest_Bot`, the cover branch). Four values now match the fight branch: `BTS_SetFocus_C_2` has
+`SetFocus = true` and the key `TargetEnemy`, and `BTS_Shoot_C_1` has the keys `TargetEnemy` and `OutOfAmmo` (the three
+keys were `SelfActor`). Text exports of the whole tree from before and after (`AssetExportTask` with
+`ObjectExporterT3D`) differ in these four values only.
+
+**Fix 2: cooldown** (`UBTService_ForestCombatState`). Its memory is now set up in `InitializeMemory`, as in the engine's
+own `UBTDecorator_Cooldown`, and no longer in `OnBecomeRelevant`, which runs again after every loop of the tree. A
+respawn still starts fresh: the controller stops the tree when its bot dies, `StopTree` deletes that memory, and the
+tree starts again with the next soldier. The service's own check for a respawn now clears the cooldown too.
+
+| 6 min matches | Not fixed | Fix 1 only | Both fixes (two matches) |
+|---|---|---|---|
+| Shots without an enemy in focus | 27.0 % (657 of 2433) | 1.8 % (32 of 1785) | 1.8 % and 1.0 % |
+| Longest cover request | 15.3 s; above 4 s in 26 of 76 lives | 17.0 s; 27 of 85 lives | 3.7 and 3.6 s; none above 4 s |
+| Shortest time between two requests of one life | 1.3 s; under 6.5 s for 27 of 73 | 1.7 s; 28 of 74 | 6.9 and 7.0 s; none under 6.5 s |
+| Below 40 % health: time with `NeedsCover` (most the design allows for those lives) | 96 % (64 %) | 93 % (64 %) | 54 % and 55 % (62 %) |
+
+Both matches with both fixes passed every check with enough data.
+
+| Bots against bots (+- = sampling error), KA-Val at one shot per second | Not fixed (three matches, 16 min) | Both fixes (two matches, 12 min) |
+|---|---|---|
+| Kills by bots per minute | 10.8 +- 0.8 | 12.9 +- 1.0 (+2.1 +- 1.3) |
+| Hits per minute | 93 +- 2 | 103 +- 3 (+9.9 +- 3.8) |
+| Damage per minute | 1159 | 1345 |
+| Shots per minute | 396 | 305 |
+| Hit rate, all shots | 23.4 +- 0.5 % | 33.7 +- 0.8 % |
+| Hits per shot with an enemy in focus | 31.0 +- 0.7 % | 34.2 +- 0.8 % |
+
+"Not fixed" leaves out section 22's odd match. No aim setting changed. The aimed shots probably hit more often because
+bots keep following their target and need not find it again after cover. The one match with fix 1 alone had 12.8 +- 1.5
+kills a minute, so the extra kills seem to come from fix 1. How much harder the bots are for a player was not measured:
+the player stands idle in these matches and only rarely meets a bot (798 damage in the three matches without the fixes,
+189 in the two with both).
+
+Aim in cover mode, sampled for 24 real seconds at x3 speed: bots that saw an enemy had one in focus in 316 of 321
+samples. Their view was 0.5 degrees off it (median; 1.5 degrees at the 90th percentile), and within 7 degrees in 99 % of
+the samples. In 70 % of the 57 samples on the move, they ran more than 45 degrees away from where they looked: sideways
+or backwards, still aiming.
+
+`Tools/tests/ue_bot_spread_test.py` with both fixes (9 min at x3 speed; it does not turn off the editor's background
+throttle itself, so that was done by hand): at most one bot near the enemy spawn. The biggest group of one team had 2-3
+bots, apart from two samples with 5 (at 6 s and 511 s). Both are match starts with everyone at their own spawn: at about
+500 s a team had reached 50 eliminations and a new match began.
+
+None of the five matches has an error in its log. The warning "corrupted RegisteredOwner" also came up before these
+fixes. 1-2 % of the shots (17-29 per match) are still fired without an enemy in focus, nearly all outside cover. Their
+cause was not looked into. A copy of the tree from before is in `Saved/Backup/2026-11-30_bot_cover`.

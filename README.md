@@ -23,8 +23,8 @@ A third-person shooter in a realistic forest: 6v6 team deathmatch, you and 11 bo
 - **Weapons:** AR4 assault rifle, KA-74U submachine gun, KA-Val marksman rifle with a scope, and grenades. Spare ammo
   refills over time.
 - **Player:** 200 health that regenerates 4 seconds after the last hit. Bots have 100 and do not regenerate.
-- **Bots:** they push along the three routes, then roam between areas of the map. They take cover, lose sight of you in
-  the undergrowth and aim more like people do.
+- **Bots:** they push along the three routes, then roam between areas of the map. They shoot back on their way to cover,
+  lose sight of you in the undergrowth, aim more like people do and pick a gun to suit the distance.
 - **Soldiers:** all 12 use one MetaHuman, with team-coloured armbands, animated through Unreal's IK Retargeter. The
   death animation matches the direction of the shot and is played through an active ragdoll.
 - **HUD:** minimap, hit feedback, health bar, pause menu and a page listing every key.
@@ -59,7 +59,7 @@ These are uncooked `-game` runs, not a packaged build. The method is in section 
 | Path | Contents |
 |---|---|
 | `Plugins/GameFeatures/ForestOps/` | C++ source, gameplay tags and descriptor of the ForestOps game feature: spawn selection, bot behaviour, deaths, health and ammo regeneration, rifle scope, hit feedback, soldier animation and input |
-| `Source/LyraGame/Player/LyraForestBotController.*` | Bot controller: movement between trees and human-like aim |
+| `Source/LyraGame/Player/LyraForestBotController.*` | Bot controller: movement between trees, human-like aim and choice of gun |
 | `Source/LyraGame/AbilitySystem/Abilities/LyraGameplayAbility_SwitchShoulder.*` | Ability that switches the camera to the other shoulder |
 | `Tools/` | Python and shell scripts for the terrain, forest, buildings, weapons, soldiers, audio, HUD, tests and performance runs. Files named `ue_*.py` run inside the Unreal editor |
 | `Docs/DEV_LOG.md` | What was built and why, what was measured, and what is still open |

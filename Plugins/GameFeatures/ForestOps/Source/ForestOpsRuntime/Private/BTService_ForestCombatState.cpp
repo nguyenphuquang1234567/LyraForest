@@ -29,7 +29,6 @@ UBTService_ForestCombatState::UBTService_ForestCombatState(const FObjectInitiali
 	NodeName = TEXT("Forest: Combat State");
 	Interval = 0.2f;
 	RandomDeviation = 0.05f;
-	bNotifyBecomeRelevant = true;
 	NeedsCoverKey.AddBoolFilter(this, GET_MEMBER_NAME_CHECKED(UBTService_ForestCombatState, NeedsCoverKey));
 	HealthKey.AddFloatFilter(this, GET_MEMBER_NAME_CHECKED(UBTService_ForestCombatState, HealthKey));
 	HealthKey.AllowNoneAsValue(true);
@@ -50,10 +49,11 @@ uint16 UBTService_ForestCombatState::GetInstanceMemorySize() const
 	return sizeof(ForestCombatState::FMemory);
 }
 
-void UBTService_ForestCombatState::OnBecomeRelevant(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory)
+void UBTService_ForestCombatState::InitializeMemory(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, EBTMemoryInit::Type InitType) const
 {
-	Super::OnBecomeRelevant(OwnerComp, NodeMemory);
-	new (NodeMemory) ForestCombatState::FMemory();
+	// Not in OnBecomeRelevant: every time the tree loops, it restarts the services below its root composite. That
+	// cleared the cooldown, so bots with low health asked for cover again right away and hardly ever left it.
+	InitializeNodeMemory<ForestCombatState::FMemory>(NodeMemory, InitType);
 }
 
 void UBTService_ForestCombatState::TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
@@ -77,6 +77,7 @@ void UBTService_ForestCombatState::TickNode(UBehaviorTreeComponent& OwnerComp, u
 	{
 		// respawned / healed to full: forget the old state
 		Mem.CoverUntil = 0.0;
+		Mem.CooldownUntil = 0.0;
 	}
 	Mem.LastHealth = HealthNow;
 
