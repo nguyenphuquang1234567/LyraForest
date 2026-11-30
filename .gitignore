@@ -1,0 +1,86 @@
+# LyraForest is a PUBLIC repository, so this file is an allow-list: everything is ignored, then the files made for this
+# game are listed one by one. A new file or folder stays on this computer until it is added here.
+# Never add: Epic's Lyra project (downloaded from Fab), Fab / Megascans / MetaHuman assets, Unreal assets built from them
+# (.uasset, .umap), Tools/fab (uses the Epic login), sounds made from pack recordings. See README.md.
+/*
+!/.gitignore
+!/README.md
+!/Play LyraForest.command
+!/Docs/
+!/Plugins/
+!/Source/
+!/Tools/
+
+# Docs: the development log and three screenshots
+/Docs/*
+!/Docs/DEV_LOG.md
+!/Docs/screenshots/
+/Docs/screenshots/*
+!/Docs/screenshots/shade_fill_pie.png
+!/Docs/screenshots/minimap_pie.png
+!/Docs/screenshots/sniper_scope_pie.png
+
+# Plugins: only the code, tags and descriptor of the ForestOps game feature
+/Plugins/*
+!/Plugins/GameFeatures/
+/Plugins/GameFeatures/*
+!/Plugins/GameFeatures/ForestOps/
+/Plugins/GameFeatures/ForestOps/*
+!/Plugins/GameFeatures/ForestOps/ForestOps.uplugin
+!/Plugins/GameFeatures/ForestOps/Config/
+!/Plugins/GameFeatures/ForestOps/Source/
+
+# Source: only the four files marked "not part of Epic's Lyra sample"
+/Source/*
+!/Source/LyraGame/
+/Source/LyraGame/*
+!/Source/LyraGame/AbilitySystem/
+/Source/LyraGame/AbilitySystem/*
+!/Source/LyraGame/AbilitySystem/Abilities/
+/Source/LyraGame/AbilitySystem/Abilities/*
+!/Source/LyraGame/AbilitySystem/Abilities/LyraGameplayAbility_SwitchShoulder.cpp
+!/Source/LyraGame/AbilitySystem/Abilities/LyraGameplayAbility_SwitchShoulder.h
+!/Source/LyraGame/Player/
+/Source/LyraGame/Player/*
+!/Source/LyraGame/Player/LyraForestBotController.cpp
+!/Source/LyraGame/Player/LyraForestBotController.h
+
+# Tools: scripts only
+/Tools/**
+!/Tools/**/
+!/Tools/**/*.py
+!/Tools/**/*.sh
+/Tools/fab/
+
+# Never, whatever the rules above say
+*.uasset
+*.umap
+*.wav
+*.mp3
+*.ogg
+*.fbx
+*.obj
+*.env
+*.pem
+*.key
+*.log
+*.pyc
+__pycache__/
+
+# Unreal-generated files
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+**/Binaries/
+**/Intermediate/
+**/DerivedDataCache/
+
+# macOS and local IDE state
+.DS_Store
+.vscode/
+.idea/
+.vs/
+*.xcworkspace/
+*.xcodeproj/
+*.sln
