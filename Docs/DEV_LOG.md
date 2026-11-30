@@ -811,5 +811,8 @@ the ForestOps C++, tags and descriptor, the four LyraGame files marked "not part
 
 Before the first push: 19 of the 872 long code lines (2.2 %) also occur in Lyra's source, all boilerplate such as
 `PrimaryComponentTick.bCanEverTick = true;`. The only personal path in the published files (`Tools/ui/ue_minimap.py`) is
-now relative to the script. The three screenshots show only bot names and carry no metadata. Commits use GitHub's
-no-reply e-mail address, set for this repository only.
+now relative to the script. The three screenshots show only bot names and carry no metadata. Commits use the GitHub
+account name and GitHub's no-reply e-mail address.
+
+After the first push, a clone made without signing in had the same 90 files as the local commit (7 MB of git data), a
+search of every file and git object found no private e-mail address, and the three README images loaded on GitHub.

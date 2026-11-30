@@ -18,7 +18,8 @@ A third-person shooter in a realistic forest: 6v6 team deathmatch, you and 11 bo
 - **Map:** Hollow Pines, a 250 x 250 m playable square on a 504 m landscape, with 7,895 trees, 14,696 understory
   plants, 582 rocks and logs, a stream, cabins, a sawmill, a military outpost and trenches. Three main routes connect
   the bases. Python scripts generate the terrain and place everything.
-- **Rules:** the first team to 50 eliminations wins; after 15 minutes, the team with the most wins.
+- **Rules:** the first team to 50 eliminations wins. If neither team gets there in 15 minutes, the one with more
+  eliminations wins, and a tie is a draw.
 - **Weapons:** AR4 assault rifle, KA-74U submachine gun, KA-Val marksman rifle with a scope, and grenades. Spare ammo
   refills over time.
 - **Player:** 200 health that regenerates 4 seconds after the last hit. Bots have 100 and do not regenerate.
